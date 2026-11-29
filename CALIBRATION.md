@@ -30,8 +30,8 @@ focal-seat rotation as the diversity experiment.
 ## Config
 agent=iter17 (argmax); all 4 seats same agent; mode=crn; focal=seed%4; engine
 vendored from a private training repo @ git ede3135 (see engine/PROVENANCE.txt).
-NOTE: this experiment folder is not yet a git repo — init before the batch run so the
-raw data + config can be committed with a hash.
+The calibration batch below has been run; its raw rows and config are committed under
+`results/`.
 
 ## CHECKPOINT 1 — validation, eligibility, runtime (2026-11-07)
 - **Validation tests: 5/5 pass** (`tests/test_calibration.py`):
