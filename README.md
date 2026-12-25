@@ -1,6 +1,6 @@
 # Catan Testbed for Variable Importance
 
-A self-play Catan agent and a controlled simulation design for asking whether a feature of a starting position actually drives win rate, or only appears to.
+A self-play Catan agent and a controlled simulation design for asking whether a feature of a starting position actually drives how a player finishes, or only appears to.
 
 > **Project status.** The agent, the swap/CRN infrastructure, and the pip calibration that sets the minimum effect of interest are complete; the calibration result below is real and reproducible from the committed data. The diversity pilot and the main across-arms experiment have **not yet been run** — there is no diversity effect estimate yet. See [Status](#status).
 
@@ -17,7 +17,7 @@ Variable importance numbers from observational data often can't separate a real 
 
 ## The experimental design
 
-**Question.** Does resource diversity (the entropy of a player's starting resources) affect win rate once production is held fixed?
+**Question.** Does resource diversity affect how a player finishes once production is held fixed? The pre-registered primary measure of diversity is the number of distinct resource types adjacent to the player's starting settlements, and the primary outcome is final rank (1 = best, 4 = worst). The pip-weighted entropy of the player's production (a second diversity measure) and win rate (a second outcome) are pre-registered as secondary (`PREREGISTRATION.md`).
 
 **Equal-pip swaps.** To change diversity without changing production, the design swaps tiles that carry the same pip count. A player's expected production stays the same while their resource mix changes. Number tokens and the desert never move, so every corner's pip total — and board-level resource scarcity — is held fixed.
 
@@ -38,7 +38,7 @@ The primary causal contrast is **INC vs DEC** (a two-step, +2 distinct-count cha
 
 **Conditional question.** A swap changes which resources a player receives, so diversity never moves on its own. Asking whether diversity matters means asking whether it still matters given which resources were traded, which is a question of conditional independence.
 
-**Minimum effect of interest.** Set from the win-rate (rank) change caused by a one-pip production change, estimated in a separate calibration run (`CALIBRATION.md`), so that a diversity effect is judged against an effect size that matters in play. The calibration gives δ = 0.317 rank (95% CI [0.245, 0.389]).
+**Minimum effect of interest.** Set from the change in final rank caused by a one-pip production change, estimated in a separate calibration run (`CALIBRATION.md`), so that a diversity effect is judged against an effect size that matters in play. The calibration gives δ = 0.317 rank (95% CI [0.245, 0.389]).
 
 ## Status
 
