@@ -8,12 +8,12 @@ from the design. Updated as issues are found. (Started Phase 1, 2026-11-03.)
   victim are AGENT actions (not seeded) and may diverge freely between paired games.
   The seeded steal stream governs ONLY which card is pulled from the chosen victim's
   hand.
-- **Steal coupling decays with hand divergence.** The steal draw maps one uniform
-  (shared stream) onto `available` = the victim's cards ordered by resource type.
-  The same uniform picks the same *resource* across paired games only while the
-  victim's hand composition matches. Once hands diverge, the same uniform maps to
-  possibly different resources. This is an expected, measured form of coupling
-  decay, not a bug.
+- **Steal coupling decays with hand divergence (but not with steal counts).** Since
+  the 2026-12-25 amendment, the k-th steal of turn t uses a uniform derived from
+  (steal key, t, k), so paired games stay in step even after one has had more
+  steals. The uniform still maps onto `available` = the victim's cards ordered by
+  resource type, so it picks the same *resource* in both games only while the
+  victim's hand composition matches. That remaining decay is expected and measured.
 - **Dev-card draws diverge even though deck ORDER is shared.** Both games in a CRN
   pair get a bit-identical shuffled deck, but players buy cards at different times
   once play diverges, so the actual cards drawn diverge. Expected and part of what
@@ -41,10 +41,10 @@ from the design. Updated as issues are found. (Started Phase 1, 2026-11-03.)
   visible VP is logged separately as `vp_visible`. The in-game observation does NOT
   reveal opponents' hidden VP cards; using total VP as the *outcome* is correct
   (it's the end-of-game truth) but note it is not what agents saw while playing.
-- **Rank ties broken by lower seat id** — arbitrary but deterministic. Ties at the
-  top (shared max VP without a declared winner) are rare but possible if a game
-  hits the step cap; such games are flagged `completed=False` and should be
-  excluded or handled explicitly in analysis.
+- **Rank ties use average ranks; the declared winner is rank 1** (amendment
+  2026-12-25; replaced the lower-seat-id tie-break). Games that hit the step cap have
+  no winner, are ranked by VP with averaging, and are flagged `completed=False` for
+  explicit handling in analysis.
 
 ## Phase 2 findings that constrain analysis
 - **Port access is ~always zero under iter17 placement.** Across 1,200 player-rows
@@ -148,3 +148,30 @@ the treatment. This cannot be fully removed. How we handle it, honestly:
 - The original `env.reset(seed)` seeded only `np.random`, while the engine drew
   board/dice/deck/steal from Python's `random` — so the seed never actually
   reproduced a game. The refactor injects explicit per-stream numpy Generators.
+
+## Deviation from the original design (decided 2026-12-25, before the pilot)
+- **No full-reshuffle arm.** The original Phase-4 plan asked how CRN's variance
+  reduction depends on treatment size, "small swaps vs full reshuffles". A full
+  reshuffle re-deals all 18 resource tiles; it moves board-level scarcity, every
+  player's composition and the focal's diversity at once, so it was already dropped
+  from the causal design. For the CRN-methods question we instead report the
+  variance ratio across the board pairs the quintet already plays, which differ by
+  increasing amounts: NEU1 vs NEU2 (composition only, no count change), REF vs NEU1
+  (one swap), INC vs DEC (two swaps, diversity changes). Per-swap pips and opponents
+  touched are logged as further size measures. This covers small perturbations only;
+  how CRN's benefit behaves under large perturbations (e.g. a full reshuffle) is not
+  measured.
+
+## Phase 4 pilot findings (2026-12-25; details in notes/phase4_pilot.md)
+- **CRN coupling decays within a few turns.** Paired games first take different
+  actions at a median of turn 3 (INC vs DEC) in games lasting ~110 turns. CRN still
+  cuts the variance of the rank contrast by ~23% (ratio 0.77, CI 0.63–0.94) and VP by
+  ~29%, but gives essentially no reduction for win (0.97, CI spans 1). Do not describe
+  the paired games as near-identical.
+- **Estimand is narrower than "moderate diversity".** Usable seeds are focal baseline
+  d=4 (77%) or d=3 (23%); all d=2 and d=5 players are excluded.
+- **Composition imbalance confirmed.** INC tends to add ore; DEC tends to remove ore and
+  grain. The composition adjustment and the placebo comparison are required.
+- **The second neutral swap touches more opponents** (1.39 vs 0.89 for the first), so
+  the NEU1–NEU2 placebo also differs in interference.
+- **Placement-fit advantage is not detected**, but is only bounded to about ±0.2 rank.

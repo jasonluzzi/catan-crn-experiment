@@ -31,7 +31,7 @@ between the two regimes is the headline measurement (Phase 4).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List
+from typing import List, Optional
 import numpy as np
 
 # Engine-consumed streams, in a fixed order (order defines the spawn mapping).
@@ -52,6 +52,17 @@ class GameRNG:
     steal: np.random.Generator
     setup: np.random.Generator
     players: List[np.random.Generator]
+    # Turn-keyed steals (amendment 2026-12-25): a 64-bit key derived from the steal
+    # SeedSequence. The engine draws each steal's uniform from (steal_key, turn, k),
+    # so the k-th steal of turn t uses the same number in both paired games even if
+    # one game has had more steals earlier. Identical within a CRN pair, different
+    # across an independent pair. None -> legacy sequential draw from `steal`.
+    steal_key: Optional[int] = None
+
+
+def steal_key_from(ss: np.random.SeedSequence) -> int:
+    """Derive the steal key without advancing the SeedSequence."""
+    return int(ss.generate_state(1, dtype=np.uint64)[0])
 
 
 def _game_rng_from_children(children) -> GameRNG:
@@ -64,7 +75,8 @@ def _game_rng_from_children(children) -> GameRNG:
     gens = [np.random.default_rng(c) for c in children]
     named = dict(zip(STREAM_NAMES, gens[: len(STREAM_NAMES)]))
     players = gens[len(STREAM_NAMES):]
-    return GameRNG(players=players, **named)
+    steal_ss = children[STREAM_NAMES.index("steal")]
+    return GameRNG(players=players, steal_key=steal_key_from(steal_ss), **named)
 
 
 def spawn_pair(pair_seed: int, mode: str = "crn"):
@@ -151,6 +163,7 @@ class PairRNG:
             steal=np.random.default_rng(steal_ss),
             setup=np.random.default_rng(self.setup_ss),
             players=[np.random.default_rng(s) for s in self.player_sss],
+            steal_key=steal_key_from(steal_ss),
         )
 
     def ref_bundle(self) -> GameRNG:
@@ -162,6 +175,59 @@ class PairRNG:
 
     def game_b(self) -> GameRNG:
         return self._bundle(self._B)
+
+
+class SeedRNG:
+    """Pilot/main-run RNG for one seed and K boards (Phase 4).
+
+    Every board of a seed shares the layout stream (one reference board + swap
+    selection, drawn in a fixed order) and the setup stream (so the recorded
+    placement replays on every board). The engine streams -- dice, dev deck, steal --
+    are:
+      * mode="crn":         identical on all K boards (all use engine triple 0);
+      * mode="independent": a separate triple per board.
+    The layout/setup children are spawned first and do not depend on `mode`, so the
+    CRN and independent runs of a seed play the SAME boards with the SAME placement and
+    differ only in the engine streams -- exactly the control the variance ratio needs.
+    Bundles are minted fresh on each call (default_rng does not consume a
+    SeedSequence), so building a GameState never disturbs another board's streams.
+    """
+
+    def __init__(self, seed: int, mode: str = "crn", n_boards: int = 5):
+        if mode not in ("crn", "independent"):
+            raise ValueError(f"mode must be 'crn' or 'independent', got {mode!r}")
+        self.seed, self.mode, self.n_boards = seed, mode, n_boards
+        root = np.random.SeedSequence(seed)
+        self.layout_ss, self.setup_ss, players_ss, engine_ss = root.spawn(4)
+        self.player_sss = players_ss.spawn(NUM_PLAYERS)
+        self.triples = [tuple(t.spawn(3)) for t in engine_ss.spawn(n_boards)]
+        self._layout_gen = None
+
+    def layout_gen(self) -> np.random.Generator:
+        if self._layout_gen is None:
+            self._layout_gen = np.random.default_rng(self.layout_ss)
+        return self._layout_gen
+
+    def _bundle(self, triple) -> GameRNG:
+        dice_ss, deck_ss, steal_ss = triple
+        return GameRNG(
+            layout=np.random.default_rng(self.layout_ss),
+            dice=np.random.default_rng(dice_ss),
+            dev_deck=np.random.default_rng(deck_ss),
+            steal=np.random.default_rng(steal_ss),
+            setup=np.random.default_rng(self.setup_ss),
+            players=[np.random.default_rng(s) for s in self.player_sss],
+            steal_key=steal_key_from(steal_ss),
+        )
+
+    def setup_bundle(self) -> GameRNG:
+        """For the reference-placement run (only its setup stream matters)."""
+        return self._bundle(self.triples[0])
+
+    def board_bundle(self, j: int) -> GameRNG:
+        if not 0 <= j < self.n_boards:
+            raise IndexError(j)
+        return self._bundle(self.triples[0 if self.mode == "crn" else j])
 
 
 def single_game_rng(seed: int) -> GameRNG:

@@ -1,0 +1,11 @@
+{
+  "agent": "iter17",
+  "target": 300,
+  "start": 10000,
+  "seeds_tried": 607,
+  "usable": 300,
+  "workers": 7,
+  "runtime_min": 19.9,
+  "git": "0f3802156c770c4b92a49bd175181fee11d77f01",
+  "checkpoint_dir": "milestones"
+}

@@ -155,6 +155,58 @@ def test_roundtrip_layout_board():
     print("(g) layout<->board round-trip stable.")
 
 
+# --------------------------------------------------- amendment 2026-12-25 tests
+def test_average_ranks_winner_first():
+    """Ties share the average rank; the declared winner is always rank 1."""
+    from crn.runner import ranks_from_vp as r
+    assert r([10, 7, 7, 4], 0) == [1.0, 2.5, 2.5, 4.0]
+    assert r([5, 5, 5, 5], None) == [2.5, 2.5, 2.5, 2.5]
+    assert r([11, 10, 6, 6], 1) == [2.0, 1.0, 3.5, 3.5]   # off-turn 11 VP < winner
+    for vp, w in (([10, 7, 7, 4], 0), ([3, 10, 5, 5], 1), ([9, 9, 9, 10], 3)):
+        assert sum(r(vp, w)) == 10.0
+    print("(h) average ranks with winner first; ranks always sum to 10.")
+
+
+def _steal_once(state, turn, thief=0, victim=1):
+    """Run one steal on `turn` with a fixed 5-card victim hand; return the card."""
+    from src.game.rules import Rules
+    from src.game.actions import Action, ActionType
+    from src.game.constants import Resource
+    state.turn_number = turn
+    v = state.players[victim]
+    for res in Resource.tradeable():
+        v.resources[res] = 1                      # identical 5-card hand
+    before = dict(state.players[thief].resources)
+    Rules._execute_steal(state, Action(type=ActionType.STEAL, steal_from_player=victim),
+                         state.players[thief])
+    after = state.players[thief].resources
+    return [r for r in after if after[r] != before.get(r, 0)][0]
+
+
+def test_steal_keyed_to_turn():
+    """The k-th steal of turn t uses the same draw in both CRN games, even when one
+    game had extra steals earlier; independent pairs draw differently."""
+    from crn.rng import PairRNG
+    pr = PairRNG(17, "crn")
+    lg = pr.layout_gen()
+    ref = generate_reference_layout(lg)
+    sa = GameState(rng=pr.game_a(), layout=ref)
+    sb = GameState(rng=pr.game_b(), layout=ref)
+    for t in (3, 4, 6):                           # game A gets three extra steals
+        _steal_once(sa, t)
+    for t in (9, 12, 15, 20, 33):                 # same turns in both games
+        assert _steal_once(sa, t) == _steal_once(sb, t), f"turn {t} decoupled"
+    # Old sequential behaviour would have shifted A by three draws; check that the
+    # independent pair genuinely differs on at least one of several turns.
+    pi = PairRNG(17, "independent")
+    ia = GameState(rng=pi.game_a(), layout=ref)
+    ib = GameState(rng=pi.game_b(), layout=ref)
+    diffs = sum(_steal_once(ia, t) != _steal_once(ib, t) for t in range(10, 40))
+    assert diffs > 0, "independent pair should not share steal draws"
+    print(f"(i) steals keyed to turn: CRN games match after unequal steal counts; "
+          f"independent pair differs on {diffs}/30 turns.")
+
+
 if __name__ == "__main__":
     import traceback
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

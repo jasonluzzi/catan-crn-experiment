@@ -723,7 +723,21 @@ class Rules:
                         import random
                         stolen = random.choice(available)
                     else:
-                        u = float(rng.steal.random())
+                        key = getattr(rng, "steal_key", None)
+                        if key is None:
+                            u = float(rng.steal.random())   # legacy sequential draw
+                        else:
+                            # Turn-keyed draw (amendment 2026-12-25): the k-th steal of
+                            # turn t uses a uniform derived from (key, t, k), so paired
+                            # games stay in step even after their steal counts differ.
+                            t = int(state.turn_number)
+                            if getattr(state, "_steal_turn", None) != t:
+                                state._steal_turn, state._steal_k = t, 0
+                            k = state._steal_k
+                            state._steal_k = k + 1
+                            u = float(np.random.default_rng(
+                                np.random.SeedSequence(entropy=key, spawn_key=(t, k))
+                            ).random())
                         idx = min(int(u * len(available)), len(available) - 1)
                         stolen = available[idx]
                     victim.remove_resource(stolen)

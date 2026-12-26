@@ -113,3 +113,31 @@ Two-sided tests; rank primary; seed-FE estimator; cluster bootstrap over seeds
 (B=10,000); H1a sole confirmatory with Holm control within {H1b–d, H2} as a secondary
 family and H3 a separate family; reference board excluded from the main slope; mediators
 excluded from adjustment; fixed N from the pilot power calc (no peeking for H1a).
+
+## 8. Amendment 1 — 2026-12-25 (before any pilot or main-run games)
+Recorded before any diversity-study game was run, in the private development repo
+(tagged `prereg-v1.1`; this public repo is a squashed release, so the ordering is
+attested here rather than provable from this repo's history — see the note at the top).
+
+1. **Rank definition (primary outcome).** §2 did not specify ties; the code used a
+   lower-seat-id tie-break. Now: the declared winner is rank 1 (the rules, not the VP
+   tally, decide first place); the other players are ranked by total VP, and tied
+   players share the average of the ranks they span (e.g. two tied for 2nd both get
+   2.5). Ranks always sum to 10. Games without a winner (step cap) are ranked by VP
+   with the same averaging and flagged `completed=False`.
+2. **Turn-keyed steal draws.** The hidden-card steal no longer consumes the steal
+   stream sequentially. The k-th steal of turn t draws a uniform derived from
+   (steal key, t, k), so paired games use the same number on the same turn even after
+   their steal counts differ. Robber tile and victim remain agent decisions; the steal
+   is still uniform over the victim's hand. Dice were already turn-aligned (one roll
+   per turn); the dev-card deck order stays shared but draws still follow purchases.
+3. **Power target: 90%.** Provisional N for H1a at two-sided α = 0.05 is ~142 pairs
+   (using the calibration's within-pair SD of 1.162); the pilot's measured SD for the
+   diversity contrast replaces 1.162 before the main-run N is fixed.
+4. **Pilot seeds: [10,000, 1,000,000).** Seeds 0–9,999 were used during development
+   (outcomes were viewed in demos), so the pilot starts at 10,000. Main run and
+   calibration ranges are unchanged.
+5. **δ is recomputed under items 1–2.** The calibration procedure (`CALIBRATION.md`)
+   is rerun unchanged except for the amended rank definition and steal scheme, on the
+   same seed range [5,000,000, 6,000,000). The rerun estimate is the δ used in the
+   power calculation; the original δ = 0.317 is kept in `CALIBRATION.md` for the record.

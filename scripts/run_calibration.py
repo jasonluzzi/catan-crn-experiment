@@ -86,11 +86,13 @@ def main():
     ap.add_argument("--batch", type=int, default=500)
     ap.add_argument("--workers", type=int, default=min(8, (os.cpu_count() or 2) - 1))
     ap.add_argument("--relprec", type=float, default=0.15)
+    ap.add_argument("--prefix", default="calib",
+                    help="output file prefix under results/ (e.g. calib_v2)")
     args = ap.parse_args()
 
     outdir = ROOT / "results"; outdir.mkdir(exist_ok=True)
-    rows_path = outdir / "calib_rows.parquet"
-    prog_path = outdir / "calib_progress.jsonl"
+    rows_path = outdir / f"{args.prefix}_rows.parquet"
+    prog_path = outdir / f"{args.prefix}_progress.jsonl"
     prog_path.write_text("")
 
     import pandas as pd
@@ -142,7 +144,7 @@ def main():
              "n_seeds_tried": len(all_rows), "elig_rate": len(eligible) / len(all_rows),
              "opp_affect_rate": sum(r["opp_affected"] for r in eligible) / len(eligible),
              "runtime_min": round((time.time() - t0) / 60, 1), "stopped_early": stop}
-    (outdir / "calib_summary.json").write_text(json.dumps(final, indent=2))
+    (outdir / f"{args.prefix}_summary.json").write_text(json.dumps(final, indent=2))
     print("[done] " + json.dumps(final["final"]), flush=True)
 
 

@@ -1,4 +1,12 @@
 Vendored from: a private training repo (engine subtree)
 Source git hash: ede3135b35fefc23a443ee752c9515bfb9f69b0a
 Vendored on: 2026-11-03
-DO NOT edit for behavior changes except the documented RNG refactor.
+
+Do NOT edit for behavior changes except the two documented below:
+  1. RNG refactor: explicit per-stream numpy Generators injected via GameRNG
+     (replaces the original's reliance on the global `random`).
+  2. Turn-keyed steal draw (pre-registration amendment 1, 2026-12-25), in
+     src/game/rules.py: the k-th steal of turn t draws a uniform from
+     (steal key, t, k) so CRN-paired games stay in step even after their steal
+     counts diverge. Falls back to the legacy sequential draw when no steal_key
+     is present. See LIMITATIONS.md.

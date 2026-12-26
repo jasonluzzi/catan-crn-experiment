@@ -101,3 +101,32 @@ confirmatory test, where N is fixed in advance with no peeking (`PREREGISTRATION
 ±1-pip swing on the focal — the diversity study is powered to detect a diversity
 effect at least this large. Units match the diversity primary contrast (both are
 two-step: div+1 vs div−1).
+
+NOTE: this δ = 0.317 was computed under the ORIGINAL rank/steal scheme. The value
+actually used for the power calculation is the v2 rerun below (δ = 0.313), under
+pre-registration amendment 1. The 0.317 figure is kept here for the record.
+
+## δ rerun under pre-registration amendment 1 — 2026-12-25 (this δ is used)
+Amendment 1 changed the rank definition (declared winner 1st, tied players share the
+average rank) and keyed steal draws to the turn. The calibration was rerun with
+identical settings otherwise: same seed range [5,000,000, …], iter17, batches of 500,
+stop at relative precision ≤ 0.15, cap 10,000.
+Command: `scripts/run_calibration.py --cap 10000 --batch 500 --workers 7 --prefix calib_v2`.
+Raw rows `results/calib_v2_rows.parquet`; batch log `results/calib_v2_progress.jsonl`;
+summary `results/calib_v2_summary.json`.
+
+**δ̂ = +0.313 rank**, 95% CI **[0.247, 0.382]**, SE 0.0346, N = 1,000 eligible pairs
+(1,260 seeds tried; eligibility 79%). Stopped at n = 1,000, relative precision 0.111.
+Batch trace: n=500 → +0.318 (relprec 0.156); n=1000 → +0.313 (relprec 0.111, stop).
+- Within-pair rank-difference SD = **1.108** (provisional noise figure for the pilot's
+  power calc; the pilot measures the diversity contrast's own SD).
+- Ties are common: 378 of the 2,000 focal ranks were averaged ties.
+- Focal win rate P+ 0.287 vs P− 0.186 (Δ +0.101, 95% CI [0.071, 0.132]); v1 gave
+  0.315 vs 0.211. The shift in both levels is within noise of the 0.25 self-play
+  baseline; the win contrast is unchanged.
+- No-opponent subset (n = 283): δ̂ = 0.274, 95% CI [0.154, 0.396] — a little lower
+  than the full set but well within its interval; relprec 0.23 (not powered alone).
+- Opponent-affected reps 72%, as before.
+
+**δ used for the power calculation: 0.313** (precision target met). Essentially
+unchanged from v1's 0.317, so the amendment did not move the effect of interest.

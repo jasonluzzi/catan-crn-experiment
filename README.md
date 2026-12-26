@@ -2,7 +2,7 @@
 
 A self-play Catan agent and a controlled simulation design for asking whether a feature of a starting position actually drives how a player finishes, or only appears to.
 
-> **Project status.** The agent, the swap/CRN infrastructure, and the pip calibration that sets the minimum effect of interest are complete; the calibration result below is real and reproducible from the committed data. The diversity pilot and the main across-arms experiment have **not yet been run** — there is no diversity effect estimate yet. See [Status](#status).
+> **Project status.** The agent, the swap/CRN infrastructure, the pip calibration that sets the minimum effect of interest, and the Phase-4 variance pilot are complete; those results are real and reproducible from the committed data. The pilot was **blinded** (no INC/DEC diversity means were computed), so there is **no diversity effect estimate yet** — the main across-arms experiment has not been run. See [Status](#status).
 
 ## Why this exists
 
@@ -38,15 +38,15 @@ The primary causal contrast is **INC vs DEC** (a two-step, +2 distinct-count cha
 
 **Conditional question.** A swap changes which resources a player receives, so diversity never moves on its own. Asking whether diversity matters means asking whether it still matters given which resources were traded, which is a question of conditional independence.
 
-**Minimum effect of interest.** Set from the change in final rank caused by a one-pip production change, estimated in a separate calibration run (`CALIBRATION.md`), so that a diversity effect is judged against an effect size that matters in play. The calibration gives δ = 0.317 rank (95% CI [0.245, 0.389]).
+**Minimum effect of interest.** Set from the change in final rank caused by a one-pip production change, estimated in a separate calibration run (`CALIBRATION.md`), so that a diversity effect is judged against an effect size that matters in play. The calibration gives δ = 0.313 rank (95% CI [0.247, 0.382]) — the value used for the power calculation, recomputed under pre-registration amendment 1 (the original run gave 0.317; see `CALIBRATION.md`).
 
 ## Status
 
 - [x] Agent trained
 - [x] Swap and CRN infrastructure
-- [x] Minimum effect of interest set (pip calibration; `CALIBRATION.md`)
-- [ ] Pilot comparing variance of CRN-paired vs ordinary rollouts — **not yet run.** The infrastructure is in place (`crn` vs `independent` modes in `crn/rng.py`, with a test confirming the independent control decouples the shared streams), but no variance-ratio pilot has been executed and no result is stored.
-- [ ] Full experiment across arms — not yet run. The arms are implemented and validated at demo scale (`scripts/phase3_demo.py`); a production batch runner analogous to `scripts/run_calibration.py` is not yet written.
+- [x] Minimum effect of interest set (pip calibration; δ = 0.313; `CALIBRATION.md`)
+- [x] Pilot comparing variance of CRN-paired vs ordinary rollouts (300 seeds; `notes/phase4_pilot.md`). CRN cuts the variance of the primary rank contrast by ~23% (ratio **0.77**, 95% CI [0.63, 0.94]) and VP by ~29%, but gives essentially nothing for win (0.97). The gain is modest because action-level coupling decays by a median of turn 3 in ~110-turn games — not the near-total cancellation an "identical games" picture would imply. Powers H1a at ≈143 CRN pairs (90%).
+- [ ] Full experiment across arms — not yet run. The arms are implemented and validated (demo `scripts/phase3_demo.py`, pilot `scripts/run_pilot.py`); the confirmatory diversity estimate is deliberately not computed yet (the pilot was blinded).
 
 ## Running it
 
@@ -64,8 +64,9 @@ pip install -r requirements.txt
 #    The greedy/random anchor agents need no checkpoint.
 
 # Determinism / CRN stream-separation tests (no checkpoint needed):
-python tests/test_rng_streams.py          # 7/7
+python tests/test_rng_streams.py          # 9/9
 python tests/test_phase3_arms.py          # 5/5 (uses the scripted agent)
+python tests/test_pilot.py                # 5/5 five-board runner (scripted agent)
 
 # Design report: diversity definitions, confounders, swap interference:
 python scripts/phase2_report.py --games 300 --seed 0 --agent iter17
@@ -77,6 +78,11 @@ python scripts/phase3_demo.py --pairs 30
 # Pip calibration (sets the minimum effect of interest), CPU-parallel:
 python scripts/run_calibration.py --cap 10000 --batch 500 --workers 7
 python tests/test_calibration.py          # calibration validation (needs iter17)
+
+# Phase 4 pilot: five boards per seed, CRN and independent mode, seeds from 10,000.
+# Analysis is blinded by default (no INC/DEC means); pass --unblind to show them.
+python scripts/run_pilot.py --target 300 --workers 7
+python scripts/analyze_pilot.py
 ```
 
 Note on checkpoints. The trained agent weights are intentionally **not** included in
